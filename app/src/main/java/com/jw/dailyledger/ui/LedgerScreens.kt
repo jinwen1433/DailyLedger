@@ -198,6 +198,7 @@ fun LedgerPage(
             ) { index, entry ->
                 SwipeableSaleRow(
                     entry = entry,
+                    sequenceNumber = ledger.entries.size - index,
                     currency = state.settings.currency ?: LedgerCurrency.CNY,
                     showDecimals = state.settings.showDecimals,
                     shape = when {
@@ -603,6 +604,7 @@ private fun ProfitInputField(
 @Composable
 private fun SwipeableSaleRow(
     entry: SaleEntry,
+    sequenceNumber: Int,
     currency: LedgerCurrency,
     showDecimals: Boolean,
     shape: RoundedCornerShape,
@@ -715,6 +717,23 @@ private fun SwipeableSaleRow(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Surface(
+                modifier = Modifier
+                    .size(30.dp)
+                    .testTag("sale_sequence_$sequenceNumber"),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = sequenceNumber.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
             RowValue(
                 label = "总金额",
                 value = Money.formatDisplay(entry.totalMinor, currency, showDecimals),
@@ -936,48 +955,86 @@ private fun LedgerDateHeader(
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
         )
-        if (isHistory) {
-            IconButton(
-                onClick = onPrevious,
-                enabled = canGoPrevious,
-                modifier = Modifier.testTag("previous_date"),
-            ) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = "前一天")
-            }
-        }
         Surface(
             modifier = Modifier
-                .clickable(enabled = isHistory, onClick = onDateClick)
-                .testTag("date_picker_button"),
-            shape = RoundedCornerShape(14.dp),
+                .width(164.dp)
+                .height(44.dp),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    Icons.Rounded.DateRange,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    text = shortChineseDate(date),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-        if (isHistory) {
-            IconButton(
-                onClick = onNext,
-                enabled = canGoNext,
-                modifier = Modifier.testTag("next_date"),
-            ) {
-                Icon(Icons.Rounded.ChevronRight, contentDescription = "后一天")
+                if (isHistory) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = canGoPrevious, onClick = onPrevious)
+                            .testTag("previous_date"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.ChevronLeft,
+                            contentDescription = "前一天",
+                            modifier = Modifier.size(20.dp),
+                            tint = if (canGoPrevious) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.26f)
+                            },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = isHistory, onClick = onDateClick)
+                        .testTag("date_picker_button"),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Rounded.DateRange,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = shortChineseDate(date),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+                if (isHistory) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = canGoNext, onClick = onNext)
+                            .testTag("next_date"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = "后一天",
+                            modifier = Modifier.size(20.dp),
+                            tint = if (canGoNext) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.26f)
+                            },
+                        )
+                    }
+                }
             }
         }
     }

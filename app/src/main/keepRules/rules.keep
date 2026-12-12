@@ -4,6 +4,10 @@
 # For more details, see
 #   https://d.android.com/r/tools/r8/keep-rules
 
+# Keep Kotlin sequence internals together. R8 can otherwise move an internal
+# subclass out of its package and cause IllegalAccessError in optimized builds.
+-keep class kotlin.sequences.** { *; }
+
 # If your project uses WebView with JS, uncomment the following
 # and specify the fully qualified class name to the JavaScript interface
 # class:

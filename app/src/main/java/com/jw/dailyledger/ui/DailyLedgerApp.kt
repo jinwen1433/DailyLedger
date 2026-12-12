@@ -15,6 +15,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -302,8 +303,8 @@ private fun MainLedgerShell(
     val hazeState = rememberHazeState()
     val hazeStyle = HazeStyle(
         backgroundColor = Color.Transparent,
-        tint = HazeTint(MaterialTheme.colorScheme.surface.copy(alpha = 0.06f)),
-        blurRadius = 24.dp,
+        tint = HazeTint(MaterialTheme.colorScheme.surface.copy(alpha = 0.22f)),
+        blurRadius = 20.dp,
         noiseFactor = 0f,
         fallbackTint = HazeTint(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
     )
@@ -600,7 +601,7 @@ private fun FloatingNavigationBar(
     )
     Surface(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxWidth(0.72f)
             .height(64.dp)
             .clip(CircleShape)
             .hazeEffect(
@@ -609,20 +610,20 @@ private fun FloatingNavigationBar(
             )
             .testTag("floating_bottom_bar"),
         shape = CircleShape,
-        color = Color.White.copy(alpha = 0.06f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-        shadowElevation = 4.dp,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.28f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.38f)),
+        shadowElevation = 3.dp,
         tonalElevation = 0.dp,
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.horizontalGradient(
+                    Brush.linearGradient(
                         listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            Color(0xFF7668FF).copy(alpha = 0.1f),
-                            Color(0xFFE88AC8).copy(alpha = 0.08f),
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.56f),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f),
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.44f),
                         ),
                     ),
                 )
@@ -639,7 +640,7 @@ private fun FloatingNavigationBar(
                     .width(indicatorWidth)
                     .height(60.dp),
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f),
             ) {}
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -665,7 +666,12 @@ private fun FloatingNavigationBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clickable { onTabSelected(item.tab) }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {
+                                onTabSelected(item.tab)
+                            }
                             .testTag("tab_${item.tab.name.lowercase()}"),
                         contentAlignment = Alignment.Center,
                     ) {
