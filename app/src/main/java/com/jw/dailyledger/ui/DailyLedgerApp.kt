@@ -31,14 +31,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -376,11 +378,9 @@ private fun MainLedgerShell(
                 },
                 hazeState = hazeState,
                 hazeStyle = hazeStyle,
-                modifier = if (keyboardVisible) {
-                    Modifier.imePadding()
-                } else {
-                    Modifier.navigationBarsPadding()
-                },
+                modifier = Modifier.windowInsetsPadding(
+                    WindowInsets.navigationBars.union(WindowInsets.ime),
+                ),
             )
         },
     ) { innerPadding ->
@@ -627,18 +627,17 @@ private fun FloatingNavigationBar(
                         ),
                     ),
                 )
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .padding(6.dp),
         ) {
             val tabWidth = maxWidth / bottomTabs.size
-            val indicatorWidth = tabWidth - 2.dp
-            val indicatorOffset = tabWidth * selectedIndex + 1.dp
+            val indicatorOffset = tabWidth * selectedIndex
             val indicatorOffsetPx = with(density) { indicatorOffset.toPx() }
             Surface(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .graphicsLayer { translationX = indicatorOffsetPx }
-                    .width(indicatorWidth)
-                    .height(60.dp),
+                    .width(tabWidth)
+                    .fillMaxHeight(),
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f),
             ) {}

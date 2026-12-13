@@ -78,6 +78,23 @@ class MainNavigationTest {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("swipe_edit").onFirst().assertIsDisplayed()
         composeRule.onAllNodesWithTag("swipe_delete").onFirst().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("swipe_edit").onFirst().performClick()
+        composeRule.onNodeWithTag("edit_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("edit_cancel").performClick()
+        assertTrue(
+            composeRule.onAllNodesWithTag("edit_sheet").fetchSemanticsNodes().isEmpty(),
+        )
+
+        composeRule.onAllNodesWithTag("sale_row", useUnmergedTree = true)
+            .onFirst()
+            .performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("swipe_delete").onFirst().performClick()
+        composeRule.onNodeWithTag("delete_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("delete_cancel").performClick()
+        assertTrue(
+            composeRule.onAllNodesWithTag("delete_sheet").fetchSemanticsNodes().isEmpty(),
+        )
 
         composeRule.onNodeWithTag("tab_history").performClick()
         composeRule.onNodeWithTag("history_screen").assertIsDisplayed()

@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
@@ -85,16 +86,21 @@ import com.jw.dailyledger.data.LedgerWindow
 import com.jw.dailyledger.data.SaleEntry
 import com.jw.dailyledger.domain.Money
 import com.jw.dailyledger.domain.MoneyError
-import com.jw.dailyledger.domain.MoneyParseResult
 import com.jw.dailyledger.ui.theme.AmountTextStyle
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
+import com.jw.dailyledger.ui.theme.LedgerDarkProfit
+import com.jw.dailyledger.ui.theme.LedgerProfit
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun LedgerPage(
@@ -113,7 +119,6 @@ fun LedgerPage(
     val date = if (isHistory) state.historyDate else state.today
     var editingEntry by remember { mutableStateOf<SaleEntry?>(null) }
     var deletingEntry by remember { mutableStateOf<SaleEntry?>(null) }
-    var managingEntry by remember { mutableStateOf<SaleEntry?>(null) }
     var revealedEntryId by remember { mutableStateOf<Long?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -198,7 +203,6 @@ fun LedgerPage(
             ) { index, entry ->
                 SwipeableSaleRow(
                     entry = entry,
-                    sequenceNumber = ledger.entries.size - index,
                     currency = state.settings.currency ?: LedgerCurrency.CNY,
                     showDecimals = state.settings.showDecimals,
                     shape = when {
@@ -218,10 +222,6 @@ fun LedgerPage(
                     onReveal = { revealedEntryId = entry.id },
                     onClose = {
                         if (revealedEntryId == entry.id) revealedEntryId = null
-                    },
-                    onManage = {
-                        revealedEntryId = null
-                        managingEntry = entry
                     },
                     onEdit = {
                         revealedEntryId = null
@@ -261,80 +261,15 @@ fun LedgerPage(
         )
     }
 
-    managingEntry?.let { entry ->
-        AlertDialog(
-            onDismissRequest = { managingEntry = null },
-            title = { Text("管理这笔记录") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "总金额 ${Money.formatDisplay(entry.totalMinor, state.settings.currency ?: LedgerCurrency.CNY, state.settings.showDecimals)}",
-                    )
-                    Text(
-                        "利润 ${Money.formatDisplay(entry.profitMinor, state.settings.currency ?: LedgerCurrency.CNY, state.settings.showDecimals)}",
-                    )
-                }
-            },
-            confirmButton = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(
-                        onClick = {
-                            managingEntry = null
-                            editingEntry = entry
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("编辑")
-                    }
-                    Button(
-                        onClick = {
-                            managingEntry = null
-                            deletingEntry = entry
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
-                        ),
-                    ) {
-                        Text("删除")
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { managingEntry = null }) {
-                    Text("取消")
-                }
-            },
-        )
-    }
-
     deletingEntry?.let { entry ->
-        AlertDialog(
-            onDismissRequest = { deletingEntry = null },
-            title = { Text("删除这笔记录？") },
-            text = {
-                Text(
-                    "删除后无法恢复，将立即从当天汇总中扣除。",
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDelete(entry.id)
-                        deletingEntry = null
-                    },
-                ) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingEntry = null }) {
-                    Text("取消")
-                }
+        DeleteSaleDialog(
+            entry = entry,
+            currency = state.settings.currency ?: LedgerCurrency.CNY,
+            showDecimals = state.settings.showDecimals,
+            onDismiss = { deletingEntry = null },
+            onDelete = {
+                onDelete(entry.id)
+                deletingEntry = null
             },
         )
     }
@@ -347,6 +282,19 @@ private fun LedgerSummary(
     showDecimals: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val profitMargin = remember(ledger.totalMinor, ledger.profitMinor) {
+        if (ledger.totalMinor == 0L) {
+            "—"
+        } else {
+            val percentage = BigDecimal(ledger.profitMinor)
+                .multiply(BigDecimal(100))
+                .divide(BigDecimal(ledger.totalMinor), 1, RoundingMode.HALF_UP)
+            DecimalFormat(
+                "0.0'%'",
+                DecimalFormatSymbols.getInstance(Locale.getDefault()),
+            ).format(percentage)
+        }
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -383,6 +331,7 @@ private fun LedgerSummary(
                         currency = currency,
                         showDecimals = showDecimals,
                     ),
+                    labelTrailing = profitMargin,
                     negative = ledger.profitMinor < 0,
                     modifier = Modifier
                         .weight(1f)
@@ -399,13 +348,28 @@ private fun SummaryValue(
     value: String,
     modifier: Modifier = Modifier,
     negative: Boolean = false,
+    labelTrailing: String? = null,
 ) {
     Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+            )
+            if (labelTrailing != null) {
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = labelTrailing,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = profitRateColor(),
+                    maxLines = 1,
+                )
+            }
+        }
         Spacer(Modifier.height(5.dp))
         Text(
             text = value,
@@ -604,7 +568,6 @@ private fun ProfitInputField(
 @Composable
 private fun SwipeableSaleRow(
     entry: SaleEntry,
-    sequenceNumber: Int,
     currency: LedgerCurrency,
     showDecimals: Boolean,
     shape: RoundedCornerShape,
@@ -612,7 +575,6 @@ private fun SwipeableSaleRow(
     revealed: Boolean,
     onReveal: () -> Unit,
     onClose: () -> Unit,
-    onManage: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -711,29 +673,9 @@ private fun SwipeableSaleRow(
                         },
                     )
                 }
-                .clickable {
-                    if (revealed) onClose() else onManage()
-                }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                modifier = Modifier
-                    .size(30.dp)
-                    .testTag("sale_sequence_$sequenceNumber"),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = sequenceNumber.toString(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
             RowValue(
                 label = "总金额",
                 value = Money.formatDisplay(entry.totalMinor, currency, showDecimals),
@@ -818,118 +760,10 @@ private fun RowValue(
 }
 
 @Composable
-private fun EditSaleDialog(
-    entry: SaleEntry,
-    currency: LedgerCurrency,
-    showDecimals: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (totalMinor: Long, profitMinor: Long) -> Unit,
-) {
-    var amount by remember(entry.id, showDecimals) {
-        mutableStateOf(Money.formatInput(entry.totalMinor, showDecimals))
-    }
-    var profit by remember(entry.id, showDecimals) {
-        mutableStateOf(Money.formatInput(entry.profitMinor, showDecimals))
-    }
-    var amountError by remember { mutableStateOf<MoneyError?>(null) }
-    var profitError by remember { mutableStateOf<MoneyError?>(null) }
-    val keyboardType = if (showDecimals) KeyboardType.Decimal else KeyboardType.Number
-    val roundingWarning = !showDecimals && entry.hasFractionalAmount
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("编辑销售记录") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = amount,
-                        onValueChange = {
-                            amount = Money.sanitizeInput(
-                                it,
-                                allowNegative = false,
-                                allowDecimals = showDecimals,
-                            )
-                            amountError = null
-                        },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("总金额") },
-                        prefix = { Text(currency.symbol) },
-                        singleLine = true,
-                        isError = amountError != null,
-                        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                    )
-                    OutlinedTextField(
-                        value = profit,
-                        onValueChange = {
-                            profit = Money.sanitizeInput(
-                                it,
-                                allowNegative = true,
-                                allowDecimals = showDecimals,
-                            )
-                            profitError = null
-                        },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("利润") },
-                        prefix = { Text(currency.symbol) },
-                        singleLine = true,
-                        isError = profitError != null,
-                        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                    )
-                }
-                val error = errorText(amountError) ?: errorText(profitError)
-                if (error != null) {
-                    Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                if (roundingWarning) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                    ) {
-                        Text(
-                            text = "原记录包含小数。保存后会永久取整，重新开启小数也无法恢复这部分金额。",
-                            modifier = Modifier.padding(12.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val parsedAmount = Money.parse(
-                        amount,
-                        allowNegative = false,
-                        allowDecimals = showDecimals,
-                    )
-                    val parsedProfit = Money.parse(
-                        profit,
-                        allowNegative = true,
-                        allowDecimals = showDecimals,
-                    )
-                    amountError = (parsedAmount as? MoneyParseResult.Failure)?.error
-                    profitError = (parsedProfit as? MoneyParseResult.Failure)?.error
-                    if (amountError == null && profitError == null) {
-                        onSave(
-                            (parsedAmount as MoneyParseResult.Success).minor,
-                            (parsedProfit as MoneyParseResult.Success).minor,
-                        )
-                    }
-                },
-            ) {
-                Text(if (roundingWarning) "取整并保存" else "保存")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
-    )
+private fun profitRateColor(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+    LedgerDarkProfit
+} else {
+    LedgerProfit
 }
 
 @Composable
