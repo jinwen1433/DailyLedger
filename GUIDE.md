@@ -3,7 +3,7 @@
 ## 下载
 
 1. 打开 [最新版本下载页](https://github.com/jinwen1433/DailyLedger/releases/latest)。
-2. 在页面底部的“Assets”中下载 `DailyLedger-1.0.1.apk`。
+2. 在页面底部的“Assets”中下载 `DailyLedger-1.0.3.apk`。
 3. 可选下载 `.sha256` 文件，用于核对安装包是否完整。
 
 应用支持 Android 8.0 及以上版本。
@@ -64,7 +64,7 @@
 Windows 可以使用以下命令计算 APK 的 SHA-256：
 
 ```powershell
-Get-FileHash .\DailyLedger-1.0.1.apk -Algorithm SHA256
+Get-FileHash .\DailyLedger-1.0.3.apk -Algorithm SHA256
 ```
 
 计算结果应与 Release 中的 `.sha256` 文件一致。

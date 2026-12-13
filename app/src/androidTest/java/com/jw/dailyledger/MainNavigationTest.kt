@@ -2,9 +2,11 @@ package com.jw.dailyledger
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -44,9 +46,16 @@ class MainNavigationTest {
             .fetchSemanticsNodes()
             .isNotEmpty()
         assertTrue(fullBarVisible)
-        composeRule.onNodeWithTag("record_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_home").assertIsSelected()
+        composeRule.onNodeWithTag("bottom_bar_selection_lens").assertIsDisplayed()
+        assertTrue(
+            composeRule.onAllNodesWithTag("record_button").fetchSemanticsNodes().isEmpty(),
+        )
 
         composeRule.onNodeWithTag("amount_input").performTextInput("9")
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("record_button").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("floating_bottom_bar").fetchSemanticsNodes().isEmpty()
         }
@@ -58,15 +67,24 @@ class MainNavigationTest {
         }
         composeRule.onNodeWithTag("tab_history").performClick()
         composeRule.onNodeWithTag("history_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_history").assertIsSelected()
         composeRule.onNodeWithTag("tab_home").performClick()
         composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("amount_input").performTextClearance()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("record_button").fetchSemanticsNodes().isEmpty()
+        }
 
         repeat(8) {
             composeRule.onNodeWithTag("amount_input").performTextInput("1")
             composeRule.onNodeWithTag("profit_input").performTextInput("1")
-            composeRule.onNodeWithTag("record_button").performClick()
-            composeRule.waitForIdle()
+            composeRule.waitUntil(timeoutMillis = 3_000) {
+                composeRule.onAllNodesWithTag("record_button").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("record_button").performScrollTo().performClick()
+            composeRule.waitUntil(timeoutMillis = 3_000) {
+                composeRule.onAllNodesWithTag("record_button").fetchSemanticsNodes().isEmpty()
+            }
         }
 
         composeRule.waitUntil(timeoutMillis = 3_000) {
@@ -99,9 +117,31 @@ class MainNavigationTest {
         composeRule.onNodeWithTag("tab_history").performClick()
         composeRule.onNodeWithTag("history_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("next_date").assertIsNotEnabled()
+        assertTrue(
+            composeRule.onAllNodesWithTag("record_button").fetchSemanticsNodes().isEmpty(),
+        )
+        composeRule.onNodeWithTag("amount_input").performTextInput("1")
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("record_button").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("补录").assertIsDisplayed()
+        composeRule.onNodeWithTag("amount_input").performTextClearance()
+        composeRule.activityRule.scenario.onActivity {
+            it.onBackPressedDispatcher.onBackPressed()
+        }
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("floating_bottom_bar").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("date_picker_button").performClick()
-        composeRule.onNodeWithTag("history_calendar").assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("选择补录日期")
+                .fetchSemanticsNodes()
+                .any { it.boundsInRoot.height > 0f }
+        }
+        assertTrue(
+            composeRule.onAllNodesWithTag("history_calendar").fetchSemanticsNodes().isNotEmpty(),
+        )
+        composeRule.onNodeWithText("选择补录日期").assertIsDisplayed()
         composeRule.onNodeWithText("最近可选").performClick()
         composeRule.onNodeWithTag("history_screen").assertIsDisplayed()
 

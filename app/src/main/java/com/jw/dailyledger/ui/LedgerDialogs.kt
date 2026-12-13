@@ -172,14 +172,14 @@ internal fun EditSaleDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LedgerSheet(
+internal fun LedgerSheet(
     title: String,
     sheetTag: String,
     cancelTag: String,
-    actionLabel: String,
-    actionTag: String,
+    actionLabel: String? = null,
+    actionTag: String? = null,
     onDismiss: () -> Unit,
-    onAction: () -> Unit,
+    onAction: (() -> Unit)? = null,
     destructive: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -237,30 +237,32 @@ private fun LedgerSheet(
             )
             Spacer(Modifier.height(20.dp))
 
-            Button(
-                onClick = onAction,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .height(54.dp)
-                    .testTag(actionTag),
-                shape = RoundedCornerShape(16.dp),
-                colors = if (destructive) {
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
+            if (actionLabel != null && actionTag != null && onAction != null) {
+                Button(
+                    onClick = onAction,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .height(54.dp)
+                        .testTag(actionTag),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = if (destructive) {
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                        )
+                    } else {
+                        ButtonDefaults.buttonColors()
+                    },
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                } else {
-                    ButtonDefaults.buttonColors()
-                },
-            ) {
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                }
+                Spacer(Modifier.height(16.dp))
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }

@@ -1,6 +1,12 @@
 package com.jw.dailyledger.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -10,10 +16,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +31,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -34,8 +44,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,8 +53,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -109,6 +117,8 @@ fun LedgerPage(
     contentBottomPadding: androidx.compose.ui.unit.Dp,
     onAmountChange: (String) -> Unit,
     onProfitChange: (String) -> Unit,
+    onAddRecord: () -> Unit,
+    isSaving: Boolean,
     onEdit: (Long, Long, Long) -> Unit,
     onDelete: (Long) -> Unit,
     onHistoryDateChange: (LocalDate) -> Unit,
@@ -168,6 +178,8 @@ fun LedgerPage(
                 isBackfill = isHistory,
                 onAmountChange = onAmountChange,
                 onProfitChange = onProfitChange,
+                onAddRecord = onAddRecord,
+                isSaving = isSaving,
                 modifier = Modifier.padding(top = 16.dp),
             )
         }
@@ -384,6 +396,7 @@ private fun SummaryValue(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun EntrySection(
     currency: LedgerCurrency,
@@ -393,11 +406,23 @@ private fun EntrySection(
     isBackfill: Boolean,
     onAmountChange: (String) -> Unit,
     onProfitChange: (String) -> Unit,
+    onAddRecord: () -> Unit,
+    isSaving: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
     val profitFocusRequester = remember { FocusRequester() }
+    val recordButtonRequester = remember { BringIntoViewRequester() }
     val keyboardType = if (showDecimals) KeyboardType.Decimal else KeyboardType.Number
+    val showRecordAction = draft.amount.isNotBlank() || draft.profit.isNotBlank()
+    val keyboardVisible = WindowInsets.isImeVisible
+
+    LaunchedEffect(showRecordAction, keyboardVisible) {
+        if (showRecordAction && keyboardVisible) {
+            delay(140)
+            recordButtonRequester.bringIntoView()
+        }
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -502,6 +527,47 @@ private fun EntrySection(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
+            }
+            AnimatedVisibility(
+                visible = showRecordAction,
+                enter = fadeIn(tween(140)) +
+                    expandVertically(tween(180), expandFrom = Alignment.Top),
+                exit = fadeOut(tween(100)) +
+                    shrinkVertically(tween(140), shrinkTowards = Alignment.Top),
+            ) {
+                Column {
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = onAddRecord,
+                        enabled = !isSaving,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .bringIntoViewRequester(recordButtonRequester)
+                            .testTag("record_button"),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        if (isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Text(
+                            text = if (isSaving) {
+                                "保存中…"
+                            } else if (isBackfill) {
+                                "补录"
+                            } else {
+                                "记录"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
         }
     }
@@ -1056,304 +1122,6 @@ private fun CalendarDayCell(
             }
         }
     }
-}
-
-@Composable
-fun SettingsScreen(
-    state: LedgerUiState,
-    contentBottomPadding: androidx.compose.ui.unit.Dp,
-    onShowDecimalsChange: (Boolean) -> Unit,
-    onCurrencyChange: (LedgerCurrency) -> Unit,
-    onExportClick: () -> Unit,
-    onClearToday: () -> Unit,
-) {
-    val currency = state.settings.currency ?: LedgerCurrency.CNY
-    var showCurrencyDialog by remember { mutableStateOf(false) }
-    var clearTapCount by remember { mutableStateOf(0) }
-
-    LaunchedEffect(clearTapCount) {
-        if (clearTapCount in 1..2) {
-            delay(2_500)
-            clearTapCount = 0
-        }
-    }
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("settings_screen"),
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            top = 18.dp,
-            end = 20.dp,
-            bottom = contentBottomPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            PageHeader(title = "设置")
-        }
-        item {
-            SettingsCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "显示小数",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = "关闭时仅录入整数；历史小数仍按原精度保存。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = state.settings.showDecimals,
-                        onCheckedChange = onShowDecimalsChange,
-                        modifier = Modifier.testTag("show_decimals_switch"),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurface,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-                        ),
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "当前货币",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = "切换只改变符号，金额不换算",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(
-                        text = "${currency.symbol} ${currency.code}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(
-                        onClick = { showCurrencyDialog = true },
-                        modifier = Modifier.testTag("change_currency_button"),
-                    ) {
-                        Text("切换")
-                    }
-                }
-            }
-        }
-        item {
-            SettingsCard {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        text = "数据导出",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "CSV 始终包含完整两位精度，不受小数显示开关影响。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Button(
-                        onClick = onExportClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("export_csv_button"),
-                    ) {
-                        Text("导出 CSV")
-                    }
-                }
-            }
-        }
-        item {
-            SettingsCard {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        text = "清空当日数据",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "删除今天录入的 ${state.homeLedger.entries.size} 条销售记录，其他日期不受影响。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Button(
-                        onClick = {
-                            if (clearTapCount >= 2) {
-                                clearTapCount = 0
-                                onClearToday()
-                            } else {
-                                clearTapCount++
-                            }
-                        },
-                        enabled = state.homeLedger.entries.isNotEmpty(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("clear_today_button"),
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
-                        ),
-                    ) {
-                        Text(
-                            when (clearTapCount) {
-                                1 -> "再点击 2 次"
-                                2 -> "最后点击 1 次"
-                                else -> "连续点击 3 次清空"
-                            },
-                        )
-                    }
-                }
-            }
-        }
-        item {
-            SettingsCard {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        text = "数据保留",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "自动保留最近 15 个自然日，包含今天。更早的记录会在打开、恢复应用或跨天时永久删除。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        item {
-            Text(
-                text = "所有记录仅保存在当前设备。",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-
-    if (showCurrencyDialog) {
-        AlertDialog(
-            onDismissRequest = { showCurrencyDialog = false },
-            title = { Text("切换货币") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "这里只更换金额前面的货币符号，不会换算或修改任何已有金额。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    LedgerCurrency.entries.forEach { option ->
-                        Button(
-                            onClick = {
-                                onCurrencyChange(option)
-                                showCurrencyDialog = false
-                            },
-                            enabled = option != currency,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("currency_option_${option.code}"),
-                        ) {
-                            Text("${option.symbol}  ${option.displayName} · ${option.code}")
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showCurrencyDialog = false }) {
-                    Text("取消")
-                }
-            },
-        )
-    }
-
-}
-
-@Composable
-private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(content = content)
-    }
-}
-
-@Composable
-fun ExportScopeDialog(
-    dialog: ExportDialogUiState,
-    onDismiss: () -> Unit,
-    onExport: (ExportScope) -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("选择导出范围") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = { onExport(ExportScope.RANGE) },
-                    enabled = dialog.allCount > 0,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("最近 15 天全部（${dialog.allCount} 条）")
-                }
-                Button(
-                    onClick = { onExport(ExportScope.CURRENT_DATE) },
-                    enabled = dialog.dateCount > 0,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        "${shortChineseDate(dialog.date)}（${dialog.dateCount} 条）",
-                    )
-                }
-                if (dialog.allCount == 0) {
-                    Text(
-                        text = "当前没有可导出的记录。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
-    )
 }
 
 private fun errorText(error: MoneyError?): String? = when (error) {

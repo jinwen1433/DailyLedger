@@ -15,7 +15,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,12 +45,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -73,11 +66,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -88,6 +79,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jw.dailyledger.R
 import com.jw.dailyledger.data.LedgerCurrency
 import com.jw.dailyledger.export.CsvExportFile
 import dev.chrisbanes.haze.HazeState
@@ -360,17 +352,7 @@ private fun MainLedgerShell(
         bottomBar = {
             BottomControls(
                 activeTab = state.activeTab,
-                showRecordButton = state.activeTab != MainTab.SETTINGS,
                 navigationVisible = !keyboardVisible,
-                isSaving = state.isSaving,
-                recordLabel = if (state.activeTab == MainTab.HISTORY) "补录" else "记录",
-                onRecord = {
-                    when (state.activeTab) {
-                        MainTab.HOME -> viewModel.addHomeRecord()
-                        MainTab.HISTORY -> viewModel.addHistoryRecord()
-                        MainTab.SETTINGS -> Unit
-                    }
-                },
                 onTabSelected = { tab ->
                     focusManager.clearFocus()
                     keyboardController?.hide()
@@ -447,6 +429,8 @@ private fun MainLedgerShell(
                     contentBottomPadding = bottomContentPadding,
                     onAmountChange = viewModel::onHomeAmountChange,
                     onProfitChange = viewModel::onHomeProfitChange,
+                    onAddRecord = viewModel::addHomeRecord,
+                    isSaving = state.isSaving,
                     onEdit = viewModel::updateRecord,
                     onDelete = viewModel::deleteRecord,
                     onHistoryDateChange = {},
@@ -458,6 +442,8 @@ private fun MainLedgerShell(
                     contentBottomPadding = bottomContentPadding,
                     onAmountChange = viewModel::onHistoryAmountChange,
                     onProfitChange = viewModel::onHistoryProfitChange,
+                    onAddRecord = viewModel::addHistoryRecord,
+                    isSaving = state.isSaving,
                     onEdit = viewModel::updateRecord,
                     onDelete = viewModel::deleteRecord,
                     onHistoryDateChange = viewModel::setHistoryDate,
@@ -511,11 +497,7 @@ private suspend fun writeExport(
 @Composable
 private fun BottomControls(
     activeTab: MainTab,
-    showRecordButton: Boolean,
     navigationVisible: Boolean,
-    isSaving: Boolean,
-    recordLabel: String,
-    onRecord: () -> Unit,
     onTabSelected: (MainTab) -> Unit,
     hazeState: HazeState,
     hazeStyle: HazeStyle,
@@ -527,33 +509,6 @@ private fun BottomControls(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (showRecordButton) {
-            Button(
-                onClick = onRecord,
-                enabled = !isSaving,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("record_button"),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                }
-                Text(
-                    text = if (isSaving) "保存中…" else recordLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
         AnimatedVisibility(
             visible = navigationVisible,
             enter = fadeIn(spring(dampingRatio = 1f, stiffness = 420f)) +
@@ -562,7 +517,6 @@ private fun BottomControls(
                 slideOutVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it / 2 },
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (showRecordButton) Spacer(Modifier.height(8.dp))
                 FloatingNavigationBar(
                     activeTab = activeTab,
                     onTabSelected = onTabSelected,
@@ -574,16 +528,25 @@ private fun BottomControls(
     }
 }
 
-private data class BottomTab(
-    val tab: MainTab,
-    val label: String,
-    val icon: ImageVector,
-)
-
 private val bottomTabs = listOf(
-    BottomTab(MainTab.HOME, "首页", Icons.Outlined.Home),
-    BottomTab(MainTab.HISTORY, "历史", Icons.Outlined.History),
-    BottomTab(MainTab.SETTINGS, "设置", Icons.Outlined.Settings),
+    LiquidGlassNavigationItem(
+        value = MainTab.HOME,
+        label = "首页",
+        iconRes = R.drawable.ic_lucide_house,
+        testTag = "tab_home",
+    ),
+    LiquidGlassNavigationItem(
+        value = MainTab.HISTORY,
+        label = "历史",
+        iconRes = R.drawable.ic_lucide_calendar_days,
+        testTag = "tab_history",
+    ),
+    LiquidGlassNavigationItem(
+        value = MainTab.SETTINGS,
+        label = "设置",
+        iconRes = R.drawable.ic_lucide_settings,
+        testTag = "tab_settings",
+    ),
 )
 
 @Composable
@@ -593,98 +556,13 @@ private fun FloatingNavigationBar(
     hazeState: HazeState,
     hazeStyle: HazeStyle,
 ) {
-    val density = LocalDensity.current
-    val selectedIndex by animateFloatAsState(
-        targetValue = activeTab.ordinal.toFloat(),
-        animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
-        label = "bottom-bar-selection",
+    LiquidGlassNavigationBar(
+        items = bottomTabs,
+        selectedItem = activeTab,
+        onSelected = onTabSelected,
+        hazeState = hazeState,
+        hazeStyle = hazeStyle,
     )
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth(0.72f)
-            .height(64.dp)
-            .clip(CircleShape)
-            .hazeEffect(
-                state = hazeState,
-                style = hazeStyle,
-            )
-            .testTag("floating_bottom_bar"),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.28f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.38f)),
-        shadowElevation = 3.dp,
-        tonalElevation = 0.dp,
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.56f),
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f),
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.44f),
-                        ),
-                    ),
-                )
-                .padding(6.dp),
-        ) {
-            val tabWidth = maxWidth / bottomTabs.size
-            val indicatorOffset = tabWidth * selectedIndex
-            val indicatorOffsetPx = with(density) { indicatorOffset.toPx() }
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .graphicsLayer { translationX = indicatorOffsetPx }
-                    .width(tabWidth)
-                    .fillMaxHeight(),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f),
-            ) {}
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                bottomTabs.forEach { item ->
-                    val selected = activeTab == item.tab
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.06f else 1f,
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 500f),
-                        label = "tab-icon-scale",
-                    )
-                    val iconColor by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 500f),
-                        label = "tab-icon-color",
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                onTabSelected(item.tab)
-                            }
-                            .testTag("tab_${item.tab.name.lowercase()}"),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            modifier = Modifier.size(27.dp * iconScale),
-                            tint = iconColor,
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
